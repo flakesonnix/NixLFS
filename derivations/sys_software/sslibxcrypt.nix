@@ -122,6 +122,20 @@ let
 
     make install
 
+    # second pass (LFS book): provide glibc-compatible obsolete API
+    make distclean
+    ./configure --prefix=/usr \
+                --enable-hashes=strong,glibc \
+                --enable-obsolete-api=glibc \
+                --disable-static \
+                --disable-failure-tokens
+
+    make -j$(nproc)
+
+    make install
+
+    cp -av --remove-destination .libs/libcrypt.so.1* /usr/lib
+
     set +e
     mkdir $OUT/{usr,opt,srv,tmp,boot,home,sbin,root,etc,lib,var,bin,tools,media,build_tools}
     cp -pvr /usr/* $OUT/usr

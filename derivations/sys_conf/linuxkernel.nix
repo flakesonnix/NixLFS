@@ -2,6 +2,19 @@
 let
   stdenv = pkgs.stdenv;
 
+  # Kernel version for the output filenames below (vmlinuz-*, System.map-*,
+  # config-*, doc dir). Derived from the fetched tarball URL
+  # (lfsSrcs.linux, linux-6.16.1.tar.xz for LFS 12.4) instead of a second,
+  # hardcoded copy that drifts out of sync with lfs_sources.json.
+  kernelVersion =
+    let
+      match = builtins.match ".*linux-([0-9]+\\.[0-9]+\\.[0-9]+)\\.tar\\..*" lfsSrcs.linux;
+    in
+    if match == null then
+      throw "linuxkernel.nix: cannot parse kernel version from lfsSrcs.linux URL: ${lfsSrcs.linux}"
+    else
+      builtins.head match;
+
   # kernelConfig = pkgs.writeTextFile {
   #   name = "kernel-config";
   #   text = kconfig;
@@ -134,19 +147,30 @@ let
 
         make olddefconfig
 
+        # Fail loudly instead of building an unbootable kernel if
+        # olddefconfig dropped a required option during the
+        # 6.10 -> 6.16 config migration (e.g. QEMU root=/dev/vda*).
+        for opt in CONFIG_DEVTMPFS=y CONFIG_DEVTMPFS_MOUNT=y CONFIG_VIRTIO_BLK=y CONFIG_VIRTIO_NET=y CONFIG_VIRTIO_PCI=y CONFIG_EXT4_FS=y CONFIG_SERIAL_8250_CONSOLE=y CONFIG_TMPFS=y CONFIG_SYSFS=y CONFIG_PROC_FS=y; do
+          grep -qx "$opt" .config
+        done
+
         make -j$(nproc)
 
         make modules_install
 
         mkdir /boot
 
-        cp -iv arch/x86/boot/bzImage /boot/vmlinuz-6.18.10-lfs-ml-12.4-195-systemd
+        cp -iv arch/x86/boot/bzImage /boot/vmlinuz-${kernelVersion}-lfs-12.4
 
-        cp -iv System.map /boot/System.map-6.18.10
+        cp -iv System.map /boot/System.map-${kernelVersion}
 
-        cp -iv .config /boot/config-6.18.10
+        cp -iv .config /boot/config-${kernelVersion}
 
-        cp -r Documentation -T /usr/share/doc/linux-6.18.10
+        cp -r Documentation -T /usr/share/doc/linux-${kernelVersion}
+
+        # Firmware: CONFIG_FW_LOADER=y with empty CONFIG_EXTRA_FIRMWARE and
+        # no separate linux-firmware install, as in the LFS book. The QEMU
+        # test system (virtio-blk/net, ext4, 8250 console) needs no blobs.
 
         install -v -m755 -d /etc/modprobe.d
 
@@ -171,6 +195,9 @@ let
         cp -pvr /var/* $OUT/var
         cp -pvr /bin/* $OUT/bin
         cp -pvr /media/* $OUT/media
+
+        # cp may dereference the /sbin/init symlink; restore OpenRC PID 1
+        ln -sfn ../usr/sbin/openrc-init $OUT/sbin/init
   '';
 in
 fhsEnv

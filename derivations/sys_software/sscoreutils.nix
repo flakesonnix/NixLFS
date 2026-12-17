@@ -13,6 +13,10 @@ let
       url = lfsSrcs.coreutils_patch;
       sha256 = lfsHashes.coreutils_patch;
     };
+    upstreamPatchSrc = builtins.fetchurl {
+      url = lfsSrcs.coreutils_upstream_patch;
+      sha256 = lfsHashes.coreutils_upstream_patch;
+    };
 
     phases = [ "prepEnvironmentPhase" "unpackPhase" "configurePhase" "buildPhase" ];
 
@@ -41,6 +45,7 @@ let
       mkdir -pv $LFS/tmp/src
 
       cp -pv $patchSrc $SRC/coreutils.patch
+      cp -pv $upstreamPatchSrc $SRC/coreutils-upstream.patch
 
       cp -rpv $SRC/* $LFS/tmp/src
     '';
@@ -118,11 +123,10 @@ let
     cd /tmp/src
 
     patch -Np1 -i ./coreutils.patch
+    patch -Np1 -i ./coreutils-upstream.patch
 
-    sed -e '/n_out += n_hold/,+4 s|.*bufsize.*|//&|' \
-        -i src/split.c
-
-    autoreconf -fiv
+    autoreconf -fv
+    automake -af
                 FORCE_UNSAFE_CONFIGURE=1 ./configure \
                 --prefix=/usr \
                 --enable-no-install-program=kill,uptime

@@ -38,7 +38,7 @@ let
 
     configurePhase = ''
 
-      sed '6009s/$add_dir//' -i ltmain.sh
+      sed '6031s/$add_dir//' -i ltmain.sh
 
       mkdir -v build
       cd build

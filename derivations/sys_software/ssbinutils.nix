@@ -115,7 +115,7 @@ let
 
     ../configure --prefix=/usr \
                 --sysconfdir=/etc \
-                --enable-gold \
+                --enable-new-dtags \
                 --enable-ld=default \
                 --enable-plugins \
                 --enable-shared \

@@ -111,12 +111,12 @@ let
     cd /tmp/src
 
     ./configure --prefix=/usr \
-                --docdir=/usr/share/doc/procps-ng-4.0.4 \
+                --docdir=/usr/share/doc/procps-ng-4.0.5 \
                 --disable-static \
                 --disable-kill \
-                --with-systemd
+                --enable-watch8bit
 
-    make src_w_LDADD='$(LDADD) -lsystemd' -j$(nproc)
+    make -j$(nproc)
 
     # make -k check
 

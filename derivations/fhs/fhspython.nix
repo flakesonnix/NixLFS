@@ -125,6 +125,7 @@ let
 
     ./configure --prefix=/usr \
                 --enable-shared \
+                --without-static-libpython \
                 --without-ensurepip \
                 || exit 1
 

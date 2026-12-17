@@ -110,6 +110,8 @@ let
     set -e
     cd /tmp/src
 
+    sed -i '/long long t1;/,+1s/()/(...)/' configure
+
     ./configure --prefix=/usr \
                 --enable-cxx \
                 --disable-static \

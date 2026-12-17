@@ -121,17 +121,18 @@ let
     ./configure --prefix=/usr \
                 --enable-shared \
                 --with-system-expat \
+                --without-static-libpython \
                 --enable-optimizations
 
     make -j$(nproc)
 
     make install
 
-    install -v -dm755 /usr/share/doc/python-3.14.3/html
+    install -v -dm755 /usr/share/doc/python-3.13.7/html
     tar --no-same-owner \
         -xvf ./python-docs-html.tar.bz2
-    cp -R --no-preserve=mode python-3.14.3-docs-html/* \
-    /usr/share/doc/python-3.14.3/html
+    cp -R --no-preserve=mode python-3.13.7-docs-html/* \
+    /usr/share/doc/python-3.13.7/html
 
     set +e
     mkdir $OUT/{usr,opt,srv,tmp,boot,home,sbin,root,etc,lib,var,bin,tools,media,build_tools}

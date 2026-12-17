@@ -1,16 +1,39 @@
+# Sysvinit tools only (LFS 12.4, Kap. 8.82 "SysVinit-3.14"), NOT PID 1.
+# Applies sysvinit-3.14-consolidated-1.patch (removes wall, last, lastb,
+# mesg, logsave, mountpoint, sulogin, utmpdump -- superseded by other
+# packages), then book commands `make` + `make install`.
+# PID 1 decision: book install puts the Sysvinit init binary at
+# /sbin/init and a symlink /sbin/telinit -> init. Both are removed in the
+# setup script (and defensively from $OUT) so this stage never ships a
+# Sysvinit PID 1. ssopenrc (Agent 5) later provides the real
+# /sbin/init -> openrc-init. telinit is removed with it: it is only that
+# symlink and speaks the Sysvinit /run/initctl protocol, which OpenRC's
+# PID 1 does not implement -- a dangling/misleading link must not ship;
+# if a telinit compat link is wanted, ssopenrc must provide its own.
+# The consolidated patch already disables creating the /run/initctl fifo
+# at install time; it is removed here too if present. Kept as tools:
+# halt, poweroff/reboot (-> halt), shutdown, runlevel, killall5,
+# bootlogd, fstab-decode. /var/run/utmp/logging is sys_conf's job
+# (Agent 7), not this derivation's. Flake wiring (Agent 10) binds the
+# returned derivation as ssSysvinitStage.
 { pkgs, lfsSrcs, lfsHashes, cc2, lib }:
 let
   stdenv = pkgs.stdenv;
 
   fhsEnv = stdenv.mkDerivation {
-    name = "ss-dbus-env";
+    name = "ss-sysvinit-env";
 
     src = pkgs.fetchurl {
-      url = lfsSrcs.d_bus;
-      sha256 = lfsHashes.d_bus;
+      url = lfsSrcs.sysvinit;
+      sha256 = lfsHashes.sysvinit;
     };
 
-    phases = [ "prepEnvironmentPhase" "unpackPhase" "configurePhase" "buildPhase" ];
+    patchSrc = builtins.fetchurl {
+      url = lfsSrcs.sysvinit_patch;
+      sha256 = lfsHashes.sysvinit_patch;
+    };
+
+    phases = [ "prepEnvironmentPhase" "unpackPhase" "patchPhase" "configurePhase" "buildPhase" ];
 
     buildInputs = [ cc2 ];
     nativeBuildInputs = with pkgs; [
@@ -27,6 +50,10 @@ let
 
       cp -r $CC2/* $LFS
       chmod -R u+w $LFS
+    '';
+
+    patchPhase = ''
+      cp $patchSrc sysvinit-3.14-consolidated-1.patch
     '';
 
     configurePhase = ''
@@ -54,17 +81,16 @@ let
 
         extraBwrapArgs = [
             "--unshare-all"
-            "--hostname lfs-bwrap-dbus"
-            # Message Bus
-            "--uid 18"
-            "--gid 18"
+            "--hostname lfs-bwrap-sysvinit"
+            "--uid 0"
+            "--gid 0"
             "--chdir /"
             "--tmpfs /tmp"
             "--tmpfs /run"
             "--tmpfs /dev/shm"
             "--tmpfs /etc"
             "--dir /tmp/out"
-              "--dir /build_tools"
+            "--dir /build_tools"
             "--bind $out /tmp/out"
             "--bind $LFS/usr/lib /lib64"
             "--bind $LFS/tmp/src /tmp/src"
@@ -78,7 +104,7 @@ let
             "--bind $LFS/var /var"
             "--bind $LFS/etc /etc"
             "--bind $LFS/home /home"
-              "--bind $LFS/build_tools /build_tools"
+            "--bind $LFS/build_tools /build_tools"
             "--clearenv"
             "--setenv HOME /root"
             "--setenv PATH /usr/bin:/usr/sbin"
@@ -108,29 +134,31 @@ let
 
   setupEnvScript = ''
     export PATH=/build_tools/bin:$PATH
-    cd /tmp/src
     set -e
 
-    ./configure --prefix=/usr \
-                --sysconfdir=/etc \
-                --localstatedir=/var \
-                --runstatedir=/run \
-                --enable-user-session \
-                --disable-static \
-                --disable-doxygen-docs \
-                --disable-xml-docs \
-                --docdir=/usr/share/doc/dbus-1.14.10 \
-                --with-system-socket=/run/dbus/system_bus_socket
+    cd /tmp/src
 
-    make -j$(nproc)
+    # Book: patch -Np1 -i ../sysvinit-3.14-consolidated-1.patch
+    # (patch file sits inside /tmp/src here instead of in ../)
+    patch -Np1 -i ./sysvinit-3.14-consolidated-1.patch
 
-    make check
+    make
+
+    # This package does not come with a test suite.
 
     make install
 
-    ln -sfv /etc/machine-id /var/lib/dbus
+    # OpenRC owns PID 1 (see header comment): remove Sysvinit's init
+    # binary and its telinit symlink. /usr/sbin is not used by the
+    # upstream Makefile (base_sbindir=/sbin); listed defensively.
+    rm -fv /sbin/init /sbin/telinit /usr/sbin/init /usr/sbin/telinit
+
+    # Sysvinit IPC fifo; consolidated patch already disables creating
+    # it during install, remove it if it nevertheless appeared.
+    rm -fv /run/initctl
 
     set +e
+
     mkdir $OUT/{usr,opt,srv,tmp,boot,home,sbin,root,etc,lib,var,bin,tools,media,build_tools}
     cp -pvr /usr/* $OUT/usr
     cp -pvr /opt/* $OUT/opt
@@ -145,6 +173,10 @@ let
     cp -pvr /bin/* $OUT/bin
     cp -pvr /media/* $OUT/media
     cp -pvr /build_tools/* $OUT/build_tools
+
+    # Defensive: no Sysvinit PID1/telinit/initctl must reach $OUT,
+    # even if an upstream Makefile changes install locations.
+    rm -fv $OUT/sbin/init $OUT/sbin/telinit $OUT/usr/sbin/init $OUT/usr/sbin/telinit $OUT/run/initctl
   '';
 in
 fhsEnv

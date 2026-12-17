@@ -97,7 +97,7 @@ let
       ../configure                         \
               --prefix=$LFSTOOLS          \
               --target=$LFS_TGT           \
-              --with-glibc-version=2.39   \
+              --with-glibc-version=2.42   \
               --with-sysroot=$LFS         \
               --with-newlib               \
               --without-headers           \

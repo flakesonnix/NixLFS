@@ -135,11 +135,11 @@ let
         mkdir -v build
         cd build
 
-        echo "rootsbindir=/usr/sbin" > configparams
+        echo "rootsbindir=/usr/sbin" > configparms
 
         ../configure --prefix=/usr \
                     --disable-werror \
-                    --enable-kernel=4.19 \
+                    --enable-kernel=5.4 \
                     --enable-stack-protector=strong \
                     --disable-nscd \
                     libc_cv_slibdir=/usr/lib
@@ -192,15 +192,15 @@ let
         localedef -i tr_TR -f UTF-8 tr_TR.UTF-8
         localedef -i zh_CN -f GB18030 zh_CN.GB18030
         localedef -i zh_HK -f BIG5-HKSCS zh_HK.BIG5-HKSCS
-        localedef -i zh_TW -f UTF-8 zh_TW.UTF-8i
+        localedef -i zh_TW -f UTF-8 zh_TW.UTF-8
 
 
         cat > /etc/nsswitch.conf << "EOF"
     # Begin /etc/nsswitch.conf
-    passwd: files systemd
-    group: files systemd
-    shadow: files systemd
-    hosts: mymachines resolve [!UNAVAIL=return] files myhostname dns
+    passwd: files
+    group: files
+    shadow: files
+    hosts: files dns
     networks: files
     protocols: files
     services: files

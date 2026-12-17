@@ -111,6 +111,8 @@ let
     # set -e
     cd /tmp/src
 
+    sed -i 's/def HAVE_TERMCAP_TGETENT/ 1/' telnet/telnet.c
+
     ./configure --prefix=/usr \
               --bindir=/usr/bin \
               --localstatedir=/var \

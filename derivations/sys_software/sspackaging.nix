@@ -3,16 +3,11 @@ let
   stdenv = pkgs.stdenv;
 
   fhsEnv = stdenv.mkDerivation {
-    name = "ss-systemd-env";
+    name = "ss-packaging-env";
 
     src = pkgs.fetchurl {
-      url = lfsSrcs.systemd;
-      sha256 = lfsHashes.systemd;
-    };
-
-    manpagesSrc = builtins.fetchurl {
-      url = lfsSrcs.systemd_man_pages;
-      sha256 = lfsHashes.systemd_man_pages;
+      url = lfsSrcs.packaging;
+      sha256 = lfsHashes.packaging;
     };
 
     phases = [ "prepEnvironmentPhase" "unpackPhase" "configurePhase" "buildPhase" ];
@@ -41,17 +36,15 @@ let
       # src folder
       mkdir -pv $LFS/tmp/src
 
-      cp -vrp $manpagesSrc $SRC/systemd-man-pages.tar.xz
-
       cp -rpv $SRC/* $LFS/tmp/src
     '';
 
     buildPhase = ''
-      ${pkgs.buildFHSEnv {
-          name = "fhs";
+      ${pkgs.buildFHSEnv { 
+          name = "fhs";     
 
-        # This is necessary to override default /lib64 symlink set to /lib.
-        # This symlink prevented binding LFS lib to FHS lib64.
+        # This is necessary to override default /lib64 symlink set to /lib. 
+        # This symlink prevented binding LFS lib to FHS lib64. 
         # see setupTargetProfile in buildFHSenv.nix
         # LFS bin interpreter is set to /lib64, so this is important in order
         # for LFS bins to function in FHS env.
@@ -61,7 +54,7 @@ let
 
         extraBwrapArgs = [
             "--unshare-all"
-            "--hostname lfs-bwrap-systemd"
+            "--hostname lfs-bwrap-packaging"
             "--uid 0"
             "--gid 0"
             "--chdir /"
@@ -90,10 +83,9 @@ let
             "--setenv PATH /usr/bin:/usr/sbin"
             "--setenv OUT /tmp/out"
             "--setenv SRC /tmp/src"
-            "--setenv MAKEFLAGS -j$(nproc)"
             "--setenv CONFIG_SITE $LFS/usr/share/config.site"
              ];
-        }}/bin/fhs ${pkgs.writeShellScript "setup" setupEnvScript};
+        }}/bin/fhs ${pkgs.writeShellScript "setup" setupEnvScript}; 
     '';
 
     shellHook = ''
@@ -117,46 +109,11 @@ let
     export PATH=/build_tools/bin:$PATH
     set -e
     cd /tmp/src
+    find /{usr,sbin,bin,lib,var,tmp/src} -exec touch {} +
 
-    sed -i -e 's/GROUP="render"/GROUP="video"/' \
-        -e 's/GROUP="sgx", //' rules.d/50-udev-default.rules.in
+    pip3 wheel -w dist --no-cache-dir --no-build-isolation --no-deps $PWD
 
-    mkdir -p build
-    cd build
-    meson setup .. \
-          --prefix=/usr \
-          --buildtype=release \
-          -D default-dnssec=no \
-          -D firstboot=false \
-          -D install-tests=false \
-          -D ldconfig=false \
-          -D sysusers=false \
-          -D rpmmacrosdir=no \
-          -D homed=disabled \
-          -D userdb=false \
-          -D man=disabled \
-          -D mode=release \
-          -D pamconfdir=no \
-          -D dev-kvm-mode=0660 \
-          -D nobody-group=nogroup \
-          -D sysupdate=disabled \
-          -D ukify=disabled \
-          -D docdir=/usr/share/doc/systemd-259.1
-
-    ninja
-
-    # echo 'NAME="Linux From Scratch"' > /etc/os-release
-    # ninja test
-
-    ninja install
-
-    tar -xf ../systemd-man-pages.tar.xz \
-        --no-same-owner --strip-components=1 \
-        -C /usr/share/man
-
-    systemd-machine-id-setup
-
-    systemctl preset-all
+    pip3 install --no-index --find-links=dist packaging
 
     set +e
     mkdir $OUT/{usr,opt,srv,tmp,boot,home,sbin,root,etc,lib,var,bin,tools,media,build_tools}
@@ -176,3 +133,5 @@ let
   '';
 in
 fhsEnv
+          
+    

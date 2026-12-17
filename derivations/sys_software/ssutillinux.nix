@@ -124,8 +124,10 @@ let
                 --disable-liblastlog2 \
                 --disable-static \
                 --without-python \
+                --without-systemd \
+                --without-systemdsystemunitdir \
                 ADJTIME_PATH=/var/lib/hwclock/adjtime \
-                --docdir=/usr/share/doc/util-linux-2.41.3 \
+                --docdir=/usr/share/doc/util-linux-2.41.1 \
 
     make -j$(nproc)
 

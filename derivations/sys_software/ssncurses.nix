@@ -128,6 +128,25 @@ let
         -i dest/usr/include/curses.h
     cp -av dest/* /
 
+    # second pass (LFS book): ABI 5 libraries
+    rm -rf dest
+    ./configure --prefix=/usr \
+                --mandir=/usr/share/man \
+                --with-shared \
+                --without-debug \
+                --without-normal \
+                --without-cxx-binding \
+                --with-abi-version=5 \
+                --with-pkg-config-libdir=/usr/lib/pkgconfig
+
+    make -j$(nproc)
+
+    make DESTDIR=$PWD/dest install
+    cp -av dest/usr/lib/libncurses.so.5* /usr/lib/
+    sed -e 's/^#if.*XOPEN.*$/#if 1/' \
+        -i dest/usr/include/curses.h
+    cp -av dest/* /
+
     for lib in ncurses form panel menu ; do
       ln -sfv lib$($lib)w.so /usr/lib/lib$($lib).so
       ln -sfv $($lib)w.pc /usr/lib/pkgconfig/$($lib).pc

@@ -159,20 +159,8 @@ let
         # sys config
         set -e
 
-        # default network device naming
-        ln -s /dev/null /etc/systemd/network/99-default.link
-
-        # DHCP Conf
-        cat > /etc/systemd/network/10-eth-dhcp.network << "EOF"
-    [Match]
-    Name=<network-device-name>
-
-    [Network]
-    DHCP=ipv4
-
-    [DHCPv4]
-    UseDomains=true
-    EOF
+        # Network: no init-specific network units here; DHCP is provided
+        # by the network service installed by the OpenRC stage.
 
         cat > /etc/resolv.conf << "EOF"
     # Begin /etc/resolv.conf
@@ -182,12 +170,12 @@ let
     # End /etc/resolv.conf
     EOF
         # System hostname
-        echo "<lfs>" > /etc/hostname
+        echo "lfs" > /etc/hostname
 
         cat > /etc/hosts << "EOF"
     # Begin /etc/hosts
 
-    127.0.0.1 localhost
+    127.0.0.1 localhost lfs
     ::1       ip6-localhost ip6-loopback
     ff02::1   ip6-allnodes
     ff02::2   ip6-allrouters
@@ -273,16 +261,26 @@ let
     # End /etc/shells
     EOF
 
-        # Systemd config
-        # disable clear screen at boot time
-        mkdir -pv /etc/systemd/system/getty@tty1.service.d
-        cat > /etc/systemd/system/getty@tty1.service.d/noclear.conf << "EOF"
-    [Service]
-    TTYVTDisallocate=no
+        # OpenRC config
+        # The OpenRC stage installs the init scripts and the
+        # /etc/rc.conf baseline. Only the LFS-specific settings are
+        # added here; rc.conf keys are appended only if still missing,
+        # so that baseline is never clobbered.
+        mkdir -pv /etc/conf.d
+        touch /etc/rc.conf
+        grep -q '^rc_logger=' /etc/rc.conf || echo 'rc_logger="YES"' >> /etc/rc.conf
+        grep -q '^unicode=' /etc/rc.conf || echo 'unicode="YES"' >> /etc/rc.conf
+
+        cat > /etc/conf.d/hostname << "EOF"
+    hostname="lfs"
     EOF
 
-        # This disabled tmpfs for /tmp
-        # ln -sfv /dev/null /etc/systemd/system/tmp.mount
+        cat > /etc/conf.d/keymaps << "EOF"
+    KEYMAP="us"
+    EOF
+
+        # No /etc/conf.d/consolefont: the previous config set no
+        # console font, so none is preselected here.
 
         # /etc/fstab config file - ref: https://linuxconfig.org/how-fstab-works-introduction-to-the-etc-fstab-file-on-linux
         cat > /etc/fstab << "EOF"
@@ -290,9 +288,15 @@ let
 
     # File_system  mount_point  type  options         dump     fsck order
 
-    /dev/nvme0n1p4    /    ext4     defaults      1        1
+    # QEMU test device (VirtIO): root=/dev/vda1
+    # Only the root entry is listed here: the init system mounts
+    # proc/sysfs/run early on and the device manager manages /dev,
+    # so fstab entries for them are unnecessary and could cause
+    # duplicate-mount attempts by the localmount service.
 
-    # Enf of /etc/fstab
+    /dev/vda1    /    ext4     defaults      1        1
+
+    # End of /etc/fstab
     EOF
 
 
@@ -311,6 +315,9 @@ let
         cp -pvr /bin/* $OUT/bin
         cp -pvr /media/* $OUT/media
         cp -pvr /build_tools/* $OUT/build_tools
+
+        # cp may dereference the /sbin/init symlink; restore OpenRC PID 1
+        ln -sfn ../usr/sbin/openrc-init $OUT/sbin/init
   '';
 in
 fhsEnv

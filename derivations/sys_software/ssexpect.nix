@@ -127,7 +127,8 @@ let
                 --with-tcl=/usr/lib \
                 --enable-shared \
                 --mandir=/usr/share/man \
-                --with-tclinclude=/usr/include
+                --with-tclinclude=/usr/include \
+                --disable-rpath
     make -j$(nproc)
 
     make test
