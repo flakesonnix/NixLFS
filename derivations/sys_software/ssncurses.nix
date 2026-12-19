@@ -109,6 +109,13 @@ let
     export PATH=/build_tools/bin:$PATH
     set -e
     cd /tmp/src
+
+    # configure runs in cross mode (x86_64-lfs-linux-gnu-gcc), finds no tic
+    # ("checking for tic... no") and leaves tic_path empty in run_tic.sh,
+    # so terminfo install dies with "-V: command not found". The tic built
+    # by this very package is in /usr/bin by install.data time.
+    export TIC=/usr/bin/tic
+
     ./configure --prefix=/usr \
                 --mandir=/usr/share/man \
                 --with-shared \
