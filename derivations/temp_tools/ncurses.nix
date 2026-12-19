@@ -68,6 +68,10 @@ let
     '';
 
     installPhase = ''
+      # ncurses 6.5 run_tic.sh reads env tic_path (not TIC_PATH make var);
+      # configure found no tic (cross mode) leaving it empty -> "-V: command
+      # not found" at install.data. Point it at the tic built above.
+      export tic_path=$(pwd)/build/progs/tic
       make DESTDIR=$LFS install TIC_PATH=$(pwd)/build/progs/tic
 
       pushd $LFS/usr/lib

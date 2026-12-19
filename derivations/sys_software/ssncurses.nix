@@ -115,6 +115,7 @@ let
     # so terminfo install dies with "-V: command not found". The tic built
     # by this very package is in /usr/bin by install.data time.
     export TIC=/usr/bin/tic
+    export tic_path=$PWD/progs/tic
 
     ./configure --prefix=/usr \
                 --mandir=/usr/share/man \
